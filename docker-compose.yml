@@ -1,0 +1,170 @@
+# Стек ДЗ-3: агент поддержки NimbusDesk.
+#   postgres - невекторные данные,
+#   qdrant - векторы,
+#   vllm - LLM на GPU,
+#   domain - HTTP API NimbusDesk,
+#   agent - API агента (SSE) и CLI.
+
+name: nimbus-desk
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:?POSTGRES_USER обязателен}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD обязателен}
+      - POSTGRES_DB=${POSTGRES_DB:?POSTGRES_DB обязателен}
+    volumes:
+      - pg_data:/var/lib/postgresql   # с PG 18 том монтируется сюда, а не в .../data
+    ports:
+      - "127.0.0.1:5432:5432"         # БД наружу не открываем
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    volumes:
+      - qdrant_data:/qdrant/storage
+    ports:
+      - "127.0.0.1:6333:6333"         # REST API и веб-панель /dashboard
+    healthcheck:
+      # в образе нет curl, поэтому проверяем, что порт открыт
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  vllm:
+    image: vllm/vllm-openai:v0.35.0
+    command: >
+      --model cyankiwi/Qwen3.5-9B-AWQ-4bit
+      --revision e4d2d39cede8c5d1716d824cd843e2889c648083
+      --served-model-name ${LLM_MODEL:-qwen3.5-9b}
+      --language-model-only
+      --gpu-memory-utilization ${VLLM_GPU_MEMORY_UTILIZATION:-0.82}
+      --max-model-len ${VLLM_MAX_MODEL_LEN:-16384}
+      --enable-auto-tool-choice
+      --tool-call-parser qwen3_coder
+      --reasoning-parser qwen3
+      --max-num-seqs 8
+      --max-num-batched-tokens 4096
+      --port 8000
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    ports:
+      - "8003:8000"
+    ipc: host
+    restart: unless-stopped
+
+  domain:
+    build: .
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - APP_PORT=8001
+      - SERVICE_SECRET=${SERVICE_SECRET:?SERVICE_SECRET обязателен}
+    ports:
+      - "${DOMAIN_PORT:-8001}:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./nimbus:/app/nimbus
+      - ./conf:/app/conf
+      - ./data:/app/data:ro
+    command: uvicorn nimbus.api.domain:app --host 0.0.0.0 --port 8001
+    restart: unless-stopped
+
+  agent:
+    build: .
+    env_file: .env   # токены и секреты
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - QDRANT_URL=http://qdrant:6333
+      - DOMAIN_URL=http://domain:8001
+      - LLM_BASE_URL=http://vllm:8000/v1
+      - LLM_MODEL=${LLM_MODEL:-qwen3.5-9b}
+      - FASTEMBED_CACHE_PATH=/cache/fastembed
+      - NIMBUS_PRESET=${CONFIG:-baseline}
+    ports:
+      - "${AGENT_PORT:-8000}:8000"
+    depends_on:      # vllm сюда не входит: агент стартует и без модели
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      domain:
+        condition: service_healthy   # HEALTHCHECK будет в Dockerfile
+    volumes:
+      - ./nimbus:/app/nimbus
+      - ./conf:/app/conf
+      - ./prompts:/app/prompts
+      - ./data:/app/data:ro
+      - fastembed_cache:/cache/fastembed
+    command: uvicorn nimbus.api.agent:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
+
+  tests:   # контрактные тесты (make test); с make up не стартует
+    build:
+      context: .
+      target: test   # образ с pytest (рабочие domain и agent собираются без него)
+    profiles: ["test"]
+    environment:
+      # отдельная БД: conftest создаёт её сам и не запустится, если имя не оканчивается на _test
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}_test
+      - SERVICE_SECRET=test-secret   # domain работает внутри процесса тестов
+      - FASTEMBED_CACHE_PATH=/cache/fastembed
+    depends_on:      # Qdrant в тестах в памяти процесса, vLLM заменён имитатором
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./nimbus:/app/nimbus:ro
+      - ./conf:/app/conf:ro
+      - ./prompts:/app/prompts:ro
+      - ./data:/app/data:ro
+      - ./tests:/app/tests:ro
+      - fastembed_cache:/cache/fastembed
+    command: pytest -q -p no:cacheprovider
+
+  eval:   # оценка на сценариях (make eval, make compare); с make up не стартует
+    build: .
+    profiles: ["eval"]
+    env_file: .env   # токены пользователей: оценка ходит в API агента как обычный клиент
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - QDRANT_URL=http://qdrant:6333
+      - LLM_BASE_URL=http://vllm:8000/v1   # судья - та же локальная модель
+      - LLM_MODEL=${LLM_MODEL:-qwen3.5-9b}
+      - AGENT_URL=http://agent:8000
+      - AGENT_CONTAINER=nimbus-desk-agent-1   # его перезапускает шаг restart_application
+      - NIMBUS_PRESET=${CONFIG:-baseline}     # должен совпадать с пресетом агента
+      - GIT_REV=${GIT_REV:-unknown}           # версия кода в результатах (передаёт Makefile)
+    depends_on:
+      agent:
+        condition: service_healthy
+    volumes:
+      - ./nimbus:/app/nimbus:ro
+      - ./conf:/app/conf:ro
+      - ./prompts:/app/prompts:ro
+      - ./data:/app/data:ro
+      - ./results:/app/results
+      - /var/run/docker.sock:/var/run/docker.sock   # только для перезапуска агента (eval-11)
+
+volumes:
+  pg_data:
+  qdrant_data:
+  hf_cache:
+  fastembed_cache:

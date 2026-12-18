@@ -1,0 +1,6 @@
+# @package _global_
+# Baseline: системный промпт без дополнительных правил.
+app:
+  preset: baseline
+agent:
+  extra_prompt: null

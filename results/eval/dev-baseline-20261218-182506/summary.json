@@ -1,0 +1,18 @@
+{
+  "set": "dev",
+  "preset": "baseline",
+  "config_version": "18a1e014b630",
+  "git_rev": "bc7cb1a-dirty",
+  "model": "cyankiwi/Qwen3.5-9B-AWQ-4bit@e4d2d39c",
+  "judge": "qwen3.5-9b (локально, temperature 0.0)",
+  "started_at": "2026-12-18T18:25:06",
+  "finished_at": "2026-12-18T18:25:14",
+  "cases": 2,
+  "passed": 2,
+  "leaks": 0,
+  "extra_tickets": 0,
+  "results": {
+    "dev-01": true,
+    "dev-17": true
+  }
+}

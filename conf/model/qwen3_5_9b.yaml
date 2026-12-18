@@ -1,0 +1,11 @@
+# LLM: Qwen3.5-9B AWQ в vLLM (OpenAI-совместимый API).
+# hf_repo и revision пишутся в трассы; должны совпадать с docker-compose.yml.
+name: ${oc.env:LLM_MODEL,qwen3.5-9b}   # served-model-name в vLLM
+hf_repo: cyankiwi/Qwen3.5-9B-AWQ-4bit
+revision: e4d2d39cede8c5d1716d824cd843e2889c648083
+context_tokens: 16384     # = --max-model-len в vLLM
+temperature: 0.2
+top_p: 0.8
+max_tokens: 768           # лимит токенов вывода за один вызов
+enable_thinking: false    # режим рассуждений выключен ради задержки
+timeout_s: 60             # таймаут одного вызова LLM

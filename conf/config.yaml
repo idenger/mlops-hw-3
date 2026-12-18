@@ -1,0 +1,30 @@
+# Главный конфиг NimbusDesk (Hydra).
+# Группы: model - LLM, retrieval - RAG и память, agent - лимиты цикла и бюджет,
+# preset - baseline/candidate (отличаются ровно одним параметром).
+# Пресет выбирается переменной NIMBUS_PRESET (в Makefile будет CONFIG=candidate).
+
+defaults:
+  - model: qwen3_5_9b
+  - retrieval: default
+  - agent: default
+  - evaluation: default   # make eval; в config_version не входит
+  - preset: baseline      # после остальных групп, чтобы переопределять их
+  - _self_
+
+# Адреса и ключи - из окружения (compose берёт их из .env). В версию конфига не входят.
+infra:
+  database_url: ${oc.env:DATABASE_URL}
+  qdrant_url: ${oc.env:QDRANT_URL,http://localhost:6333}
+  domain_url: ${oc.env:DOMAIN_URL,http://localhost:8001}
+  llm_base_url: ${oc.env:LLM_BASE_URL,http://localhost:8003/v1}
+  llm_api_key: ${oc.env:LLM_API_KEY,EMPTY}   # vLLM без ключа, но клиенту openai нужна строка
+  service_secret: ${oc.env:SERVICE_SECRET}   # агент <-> domain
+
+# Пути относительно корня проекта
+paths:
+  knowledge: data/knowledge.jsonl
+  service_state: data/service_state.json
+  cases_dev: data/cases_dev.jsonl
+  cases_eval: data/cases_eval.jsonl
+  prompts: prompts
+  results: results

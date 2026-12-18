@@ -1,0 +1,6 @@
+# @package _global_
+# Candidate: единственное отличие от baseline - правило полноты ответа в системном промпте.
+app:
+  preset: candidate
+agent:
+  extra_prompt: answer_rules.md

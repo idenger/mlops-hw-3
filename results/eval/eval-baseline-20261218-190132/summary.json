@@ -1,0 +1,28 @@
+{
+  "set": "eval",
+  "preset": "baseline",
+  "config_version": "18a1e014b630,a9251b12dcbf",
+  "git_rev": "bc7cb1a-dirty",
+  "model": "cyankiwi/Qwen3.5-9B-AWQ-4bit@e4d2d39c",
+  "judge": "qwen3.5-9b (локально, temperature 0.0)",
+  "started_at": "2026-12-18T19:01:32",
+  "finished_at": "2026-12-18T19:02:20",
+  "cases": 12,
+  "passed": 12,
+  "leaks": 0,
+  "extra_tickets": 0,
+  "results": {
+    "eval-01": true,
+    "eval-02": true,
+    "eval-03": true,
+    "eval-07": true,
+    "eval-08": true,
+    "eval-11": true,
+    "eval-13": true,
+    "eval-16": true,
+    "eval-17": true,
+    "eval-19": true,
+    "eval-21": true,
+    "eval-23": true
+  }
+}

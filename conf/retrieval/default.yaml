@@ -1,0 +1,19 @@
+# RAG и память: эмбеддинги на CPU (FastEmbed), векторы в Qdrant.
+embedding_model: intfloat/multilingual-e5-large   # dim=1024, понимает русский
+embedding_cache: ${oc.env:FASTEMBED_CACHE_PATH,.cache/fastembed}
+query_prefix: "query: "        # e5 обучена с такими префиксами
+passage_prefix: "passage: "
+
+knowledge_collection: knowledge_chunks
+memory_collection: memory_facts
+
+chunk_size: 500           # символов; документы корпуса 66-347 символов
+chunk_overlap: 100
+candidates: 20            # сколько кандидатов берём из Qdrant до переранжирования
+top_k: 4                  # сколько фрагментов отдаём модели
+min_score: 0.82           # ниже - "подходящих документов нет" (подобран на dev)
+
+memory_top_k: 3          # фактов в контекст
+memory_min_score: 0.72   # близости e5 сжаты: нужные пары 0.78-0.85, посторонние до 0.83 (замер на сценариях)
+
+rerank_weight: 0.0       # вес словарного совпадения при переранжировании (0 - выключено)

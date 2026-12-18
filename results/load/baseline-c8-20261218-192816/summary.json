@@ -1,0 +1,36 @@
+{
+  "preset": "baseline",
+  "config_version": "a9251b12dcbf",
+  "git_rev": "bc7cb1a-dirty",
+  "model": "cyankiwi/Qwen3.5-9B-AWQ-4bit@e4d2d39c",
+  "concurrency": 8,
+  "warmup": 5,
+  "requests": 10,
+  "errors": 0,
+  "error_rate": 0.0,
+  "median_ttft_ms": 2441,
+  "median_duration_ms": 3190,
+  "wall_s": 5.8,
+  "mix": [
+    {
+      "user": "alice",
+      "message": "Как выгрузить все данные нашей организации?"
+    },
+    {
+      "user": "boris",
+      "message": "Сколько места в хранилище у нас уже занято?"
+    },
+    {
+      "user": "alice",
+      "message": "Нормально ли сейчас работает поиск в нашем регионе?"
+    },
+    {
+      "user": "alice",
+      "message": "В каком статусе моё обращение T100?"
+    },
+    {
+      "user": "boris",
+      "message": "Чем роль редактора отличается от администратора?"
+    }
+  ]
+}

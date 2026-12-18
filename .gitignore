@@ -1,0 +1,9 @@
+# секреты и локальное окружение
+.env
+.venv/
+
+# кэши Python и инструментов
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/

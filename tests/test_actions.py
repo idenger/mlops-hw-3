@@ -11,7 +11,9 @@ from nimbus.agent.domain_client import DomainError
 from nimbus.agent.engine import Event
 from nimbus.agent.llm import ToolCall
 from nimbus.agent.service import AgentService, ProposalNotFound
+from nimbus.config import ROOT
 from nimbus.schemas import TicketCreate
+from nimbus.seed import seed_domain
 
 TICKET = {"service_id": "search", "subject": "Поиск не находит report.csv",
           "description": "Поиск по имени не находит файл report.csv", "priority": "P3"}
@@ -125,3 +127,13 @@ async def test_domain_write_is_idempotent(domain):
         changed = TicketCreate.model_validate(TICKET | {"priority": "P1"})
         await domain.create_ticket("alice", changed, idempotency_key="same-key")
     assert e.value.status == 409
+
+
+async def test_reseed_keeps_new_tickets(make_service, db, cfg):
+    service, _ = make_service(proposing(TICKET))
+    proposal_id = proposal_of(await chat(service, "alice", "s1"))
+    created = await service.confirm("alice", "s1", proposal_id, "create-1")
+    state = json.loads((ROOT / cfg.paths.service_state).read_text(encoding="utf-8"))
+    seed_domain(db, state)  # повторная загрузка выданных данных, как make seed
+    assert tickets_with_key(db, proposal_id) == [(created.ticket_id, "P3")]
+    assert db.execute("SELECT count(*) FROM domain.tickets").fetchone() == (4,)  # 3 исходных + новое

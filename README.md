@@ -31,7 +31,7 @@ make chat Q="Пройдёт ли один файл 1025 МиБ на Team?"
 Проверки и эксперимент:
 
 ```bash
-make test                   # 34 контрактных теста с имитатором модели
+make test                   # 37 контрактных тестов с имитатором модели
 make eval CONFIG=baseline   # 12 сценариев на настоящей модели
 make eval CONFIG=candidate
 make compare                # сравнение по критерию из conf/evaluation

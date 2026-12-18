@@ -112,6 +112,23 @@ async def test_invalid_tool_arguments_are_controlled(make_service):
     assert '"invalid_arguments"' in llm.seen[1][-1]["content"]  # модель получила понятную ошибку
 
 
+async def test_unknown_tool_is_controlled(make_service):
+    service, llm = make_service([[call("run_sql", {"query": "SELECT 1"})], ["Такой операции нет."]])
+    events = await collect(service, "alice", "s1")
+    tool = next(e.data for e in events if e.type == "tool")
+    assert tool["error"] == "unknown_tool" and events[-1].data["status"] == "completed"
+    assert '"unknown_tool"' in llm.seen[1][-1]["content"]  # модель получила понятную ошибку
+
+
+async def test_dialog_history_survives_restart(make_service):
+    before, _ = make_service([["Лимит Team - 1024 МиБ."]])
+    await collect(before, "alice", "s1", "Какой лимит загрузки на Team?")
+    after, llm = make_service([["Тот же лимит."]])  # "перезапуск": новые объекты сервиса, та же БД
+    await collect(after, "alice", "s1", "А для Business?")
+    history = [(m["role"], m["content"]) for m in llm.seen[0][1:-1]]  # между system и новым вопросом
+    assert history == [("user", "Какой лимит загрузки на Team?"), ("assistant", "Лимит Team - 1024 МиБ.")]
+
+
 async def test_llm_unavailable(make_service, db):
     service, _ = make_service(fail=True)
     finish = (await collect(service, "alice", "s1"))[-1].data
